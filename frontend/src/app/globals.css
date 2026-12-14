@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import '../../node_modules/frappe-gantt/dist/frappe-gantt.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f5f6fa;
+  --card: #ffffff;
+  --text: #0f172a;
+  --muted: #556377;
+  --border: #e2e8f0;
+  --hover: #f1f5f9;
+  --primary: #4f46e5;
+  --primary-text: #ffffff;
+  --danger: #dc2626;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  color-scheme: light;
+}
+.dark {
+  --bg: #0f1115;
+  --card: #191919;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --border: #2e3138;
+  --hover: #24262d;
+  --primary: #818cf8;
+  --primary-text: #0f1115;
+  --danger: #f87171;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-hover: var(--hover);
+  --color-primary: var(--primary);
+  --color-primary-text: var(--primary-text);
+  --color-danger: var(--danger);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+button, select, summary { cursor: pointer; }
+button:disabled, select:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; }
+}
+
+/* Gantt theming */
+.gantt-host .gantt .bar { fill: var(--series-1); }
+.gantt-host .gantt .bar-progress { fill: var(--series-1); }
+.gantt-host .gantt .critical .bar,
+.gantt-host .gantt .critical .bar-progress { fill: var(--series-2); }
+.dark .gantt-host .gantt .grid-background,
+.dark .gantt-host .gantt .grid-row { fill: var(--card); }
+.dark .gantt-host .grid-header,
+.dark .gantt-host .upper-header,
+.dark .gantt-host .lower-header { background: var(--card); }
+.dark .gantt-host .gantt .row-line,
+.dark .gantt-host .gantt .tick { stroke: var(--border); }
+.dark .gantt-host .upper-text,
+.dark .gantt-host .lower-text { color: var(--muted); }
+.dark .gantt-host .gantt .bar-label.big { fill: var(--text); }

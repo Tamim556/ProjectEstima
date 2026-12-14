@@ -1,0 +1,32 @@
+# Provide the variables below in a .env file next to this one (never commit it).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: estima
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_DB: project_estima
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, estima, -d, project_estima]
+      interval: 5s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://estima:${DB_PASSWORD}@db:5432/project_estima?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      CORS_ORIGIN: ${APP_URL:-http://localhost:3000}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@example.com}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+      TRUST_PROXY: uniquelocal
+    depends_on:
+      db: { condition: service_healthy }
+  frontend:
+    build: ./frontend
+    ports: ['3000:3000']
+    depends_on: [backend]
+volumes:
+  pgdata:

@@ -1,0 +1,559 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  SUPER_ADMIN
+  ADMIN
+  PROJECT_MANAGER
+  TEAM_LEAD
+  DEVELOPER
+  VIEWER
+}
+
+enum ExperienceLevel {
+  JUNIOR
+  MID
+  SENIOR
+  EXPERT
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  PARTIALLY_AVAILABLE
+  ON_LEAVE
+  UNAVAILABLE
+}
+
+enum ProjectType {
+  WEB_APPLICATION
+  MOBILE_APPLICATION
+  SAAS_PLATFORM
+  ERP
+  CRM
+  ECOMMERCE
+  CUSTOM_SOFTWARE
+}
+
+enum ProjectStatus {
+  DRAFT
+  ESTIMATED
+  APPROVED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Complexity {
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum Discipline {
+  FRONTEND
+  BACKEND
+  QA
+  DEPLOYMENT
+}
+
+enum DeveloperRole {
+  FRONTEND
+  BACKEND
+  FULL_STACK
+  QA
+  UI_UX
+  DEVOPS
+  PROJECT_MANAGER
+}
+
+enum AssignmentStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ExpenseCategory {
+  UI_UX_DESIGN
+  DATABASE_ARCHITECTURE
+  SYSTEM_ARCHITECTURE
+  DEVOPS_SETUP
+  SERVER_CONFIGURATION
+  HOSTING
+  SECURITY_TESTING
+  QA_TESTING
+  DOCUMENTATION
+  DEPLOYMENT
+  PROJECT_MANAGEMENT
+  MAINTENANCE
+  CUSTOM
+}
+
+enum Recurrence {
+  ONE_TIME
+  MONTHLY
+  ANNUAL
+}
+
+enum EstimateStatus {
+  CALCULATED
+  APPROVED
+  SUPERSEDED
+}
+
+enum ReportFormat {
+  PDF
+  XLSX
+  CSV
+}
+
+enum ActualType {
+  LABOR
+  EXPENSE
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        RoleName         @unique
+  description String?
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
+  description String?
+  roles       RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id            String               @id @default(uuid()) @db.Uuid
+  email         String               @unique
+  name          String
+  passwordHash  String
+  roleId        String               @db.Uuid
+  role          Role                 @relation(fields: [roleId], references: [id])
+  isActive      Boolean              @default(true)
+  failedLogins  Int                  @default(0)
+  lockedUntil   DateTime?
+  developer     Developer?
+  refreshTokens RefreshToken[]
+  resetTokens   PasswordResetToken[]
+  managed       Project[]            @relation("manager")
+  activity      ProjectActivityLog[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  deletedAt     DateTime?
+
+  @@index([roleId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Department {
+  id         String      @id @default(uuid()) @db.Uuid
+  name       String      @unique
+  developers Developer[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model Skill {
+  id         String           @id @default(uuid()) @db.Uuid
+  name       String           @unique
+  developers DeveloperSkill[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+model Developer {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  fullName            String
+  employeeId          String                  @unique
+  email               String                  @unique
+  phone               String?
+  designation         String
+  departmentId        String?                 @db.Uuid
+  department          Department?             @relation(fields: [departmentId], references: [id])
+  userId              String?                 @unique @db.Uuid
+  user                User?                   @relation(fields: [userId], references: [id])
+  experienceLevel     ExperienceLevel
+  employmentType      EmploymentType          @default(FULL_TIME)
+  monthlySalary       Decimal                 @db.Decimal(14, 2)
+  workingDaysPerMonth Int
+  workingHoursPerDay  Decimal                 @db.Decimal(4, 2)
+  hourlyRate          Decimal                 @db.Decimal(14, 4)
+  joiningDate         DateTime                @db.Date
+  availability        AvailabilityStatus      @default(AVAILABLE)
+  skills              DeveloperSkill[]
+  assignments         DeveloperAssignment[]
+  apiIntegrations     ProjectAPIIntegration[]
+  expenses            AdditionalExpense[]
+  actuals             ProjectActualCost[]
+  isActive            Boolean                 @default(true)
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  deletedAt           DateTime?
+
+  @@index([departmentId])
+  @@index([deletedAt])
+}
+
+model DeveloperSkill {
+  developerId String    @db.Uuid
+  skillId     String    @db.Uuid
+  developer   Developer @relation(fields: [developerId], references: [id], onDelete: Cascade)
+  skill       Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([developerId, skillId])
+}
+
+model Project {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  name                 String
+  code                 String                  @unique
+  clientName           String
+  description          String?
+  type                 ProjectType
+  managerId            String?                 @db.Uuid
+  manager              User?                   @relation("manager", fields: [managerId], references: [id])
+  startDate            DateTime                @db.Date
+  priority             Priority                @default(MEDIUM)
+  currency             String                  @db.VarChar(3)
+  exchangeRate         Decimal                 @default(1) @db.Decimal(18, 6)
+  status               ProjectStatus           @default(DRAFT)
+  contingencyPct       Decimal?                @db.Decimal(6, 2)
+  profitPct            Decimal?                @db.Decimal(6, 2)
+  estimatedBudget      Decimal?                @db.Decimal(16, 2)
+  estimatedDeadline    DateTime?               @db.Date
+  actualBudget         Decimal?                @db.Decimal(16, 2)
+  actualCompletionDate DateTime?               @db.Date
+  panels               ProjectPanel[]
+  assignments          DeveloperAssignment[]
+  apiIntegrations      ProjectAPIIntegration[]
+  expenses             AdditionalExpense[]
+  estimates            ProjectEstimate[]
+  scenarios            EstimationScenario[]
+  holidays             ProjectHoliday[]
+  reports              ProjectReport[]
+  actuals              ProjectActualCost[]
+  activity             ProjectActivityLog[]
+  isActive             Boolean                 @default(true)
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  deletedAt            DateTime?
+
+  @@index([status])
+  @@index([managerId])
+  @@index([deletedAt])
+}
+
+model ProjectPanel {
+  id                      String                  @id @default(uuid()) @db.Uuid
+  projectId               String                  @db.Uuid
+  project                 Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name                    String
+  description             String?
+  sortOrder               Int                     @default(0)
+  frontendComplexity      Complexity              @default(MEDIUM)
+  backendComplexity       Complexity              @default(MEDIUM)
+  databaseComplexity      Complexity              @default(MEDIUM)
+  screens                 Int                     @default(0)
+  crudModules             Int                     @default(0)
+  requiresAuth            Boolean                 @default(false)
+  requiresRbac            Boolean                 @default(false)
+  integrationRequirements String?
+  frontendHours           Decimal?                @db.Decimal(10, 2)
+  backendHours            Decimal?                @db.Decimal(10, 2)
+  qaHours                 Decimal?                @db.Decimal(10, 2)
+  deploymentHours         Decimal?                @db.Decimal(10, 2)
+  progressPct             Int                     @default(0)
+  tasks                   PanelTask[]
+  assignments             DeveloperAssignment[]
+  apiIntegrations         ProjectAPIIntegration[]
+  actuals                 ProjectActualCost[]
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+
+  @@index([projectId])
+}
+
+model PanelTask {
+  id           String           @id @default(uuid()) @db.Uuid
+  panelId      String           @db.Uuid
+  panel        ProjectPanel     @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  discipline   Discipline
+  name         String
+  predecessors TaskDependency[] @relation("successor")
+  successors   TaskDependency[] @relation("predecessor")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([panelId, discipline])
+}
+
+model TaskDependency {
+  id            String    @id @default(uuid()) @db.Uuid
+  predecessorId String    @db.Uuid
+  successorId   String    @db.Uuid
+  lagDays       Int       @default(0)
+  predecessor   PanelTask @relation("predecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successor     PanelTask @relation("successor", fields: [successorId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+
+  @@unique([predecessorId, successorId])
+}
+
+model DeveloperAssignment {
+  id              String           @id @default(uuid()) @db.Uuid
+  projectId       String           @db.Uuid
+  panelId         String           @db.Uuid
+  developerId     String           @db.Uuid
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  panel           ProjectPanel     @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  developer       Developer        @relation(fields: [developerId], references: [id])
+  role            DeveloperRole
+  assignedHours   Decimal?         @db.Decimal(10, 2)
+  allocationPct   Int
+  startDate       DateTime         @db.Date
+  expectedEndDate DateTime         @db.Date
+  status          AssignmentStatus @default(PLANNED)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([panelId, developerId, role])
+  @@index([projectId])
+  @@index([developerId, startDate, expectedEndDate])
+}
+
+model ThirdPartyAPI {
+  id               String                  @id @default(uuid()) @db.Uuid
+  name             String
+  provider         String
+  category         String
+  description      String?
+  complexity       Complexity              @default(MEDIUM)
+  estimatedHours   Decimal                 @db.Decimal(10, 2)
+  setupCost        Decimal                 @default(0) @db.Decimal(14, 2)
+  monthlyCost      Decimal                 @default(0) @db.Decimal(14, 2)
+  annualCost       Decimal                 @default(0) @db.Decimal(14, 2)
+  documentationUrl String?
+  notes            String?
+  integrations     ProjectAPIIntegration[]
+  isActive         Boolean                 @default(true)
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  deletedAt        DateTime?
+
+  @@unique([name, provider])
+}
+
+model ProjectAPIIntegration {
+  id          String        @id @default(uuid()) @db.Uuid
+  projectId   String        @db.Uuid
+  apiId       String        @db.Uuid
+  panelId     String?       @db.Uuid
+  developerId String?       @db.Uuid
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  api         ThirdPartyAPI @relation(fields: [apiId], references: [id])
+  panel       ProjectPanel? @relation(fields: [panelId], references: [id], onDelete: SetNull)
+  developer   Developer?    @relation(fields: [developerId], references: [id])
+  hours       Decimal       @db.Decimal(10, 2)
+  setupCost   Decimal       @db.Decimal(14, 2)
+  monthlyCost Decimal       @db.Decimal(14, 2)
+  annualCost  Decimal       @db.Decimal(14, 2)
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([projectId, apiId])
+}
+
+model AdditionalExpense {
+  id             String          @id @default(uuid()) @db.Uuid
+  projectId      String          @db.Uuid
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  category       ExpenseCategory
+  developerId    String?         @db.Uuid
+  developer      Developer?      @relation(fields: [developerId], references: [id])
+  estimatedHours Decimal         @default(0) @db.Decimal(10, 2)
+  hourlyRate     Decimal?        @db.Decimal(14, 4)
+  fixedCost      Decimal         @default(0) @db.Decimal(14, 2)
+  recurrence     Recurrence      @default(ONE_TIME)
+  startDate      DateTime?       @db.Date
+  expectedDate   DateTime?       @db.Date
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([projectId])
+}
+
+model ProjectEstimate {
+  id             String          @id @default(uuid()) @db.Uuid
+  projectId      String          @db.Uuid
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version        Int
+  label          String?
+  status         EstimateStatus  @default(CALCULATED)
+  engineVersion  String
+  inputSnapshot  Json
+  result         Json
+  quotation      Decimal         @db.Decimal(16, 2)
+  internalCost   Decimal         @db.Decimal(16, 2)
+  totalHours     Decimal         @db.Decimal(12, 2)
+  completionDate DateTime?       @db.Date
+  createdById    String?         @db.Uuid
+  createdByName  String?
+  approvedByName String?
+  approvedAt     DateTime?
+  reports        ProjectReport[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([projectId, version])
+}
+
+model EstimationScenario {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name          String
+  team          Json
+  inputSnapshot Json
+  result        Json
+  isSelected    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([projectId, name])
+}
+
+model ProjectHoliday {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String?  @db.Uuid
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, date])
+  @@index([date])
+}
+
+model ProjectReport {
+  id          String          @id @default(uuid()) @db.Uuid
+  projectId   String          @db.Uuid
+  estimateId  String          @db.Uuid
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  estimate    ProjectEstimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  format      ReportFormat
+  generatedBy String
+  createdAt   DateTime        @default(now())
+
+  @@index([projectId])
+}
+
+model ProjectActualCost {
+  id          String        @id @default(uuid()) @db.Uuid
+  projectId   String        @db.Uuid
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type        ActualType
+  date        DateTime      @db.Date
+  panelId     String?       @db.Uuid
+  panel       ProjectPanel? @relation(fields: [panelId], references: [id], onDelete: SetNull)
+  developerId String?       @db.Uuid
+  developer   Developer?    @relation(fields: [developerId], references: [id])
+  hours       Decimal       @default(0) @db.Decimal(10, 2)
+  rate        Decimal?      @db.Decimal(14, 4)
+  amount      Decimal       @db.Decimal(16, 2)
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([projectId, date])
+}
+
+model ProjectActivityLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String?  @db.Uuid
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  userId    String?  @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([userId])
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

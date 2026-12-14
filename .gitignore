@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.next/
+.env
+.env.local
+.pgdata/
+*.log
+coverage/
+backups/
+backend/storage/
+next-env.d.ts
+*.tsbuildinfo
+.env.*
+!.env.example
