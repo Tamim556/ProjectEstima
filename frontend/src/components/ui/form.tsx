@@ -3,15 +3,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown } from 'lucide-react';
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import type { ZodType } from 'zod';
 import { cn } from '@/lib/utils';
 import { Button, Dialog, Input, Select, Textarea } from '.';
+import { MultiSelect, SearchSelect } from './search-select';
 
 export interface Field {
   name: string;
   label: string;
-  type?: 'text' | 'number' | 'date' | 'email' | 'password' | 'select' | 'textarea' | 'checkbox';
+  type?: 'text' | 'number' | 'date' | 'email' | 'password' | 'select' | 'search' | 'multi' | 'textarea' | 'checkbox';
   options?: { value: string; label: string; disabled?: boolean }[];
   /** Label of the empty choice; omit when a value is mandatory. */
   blank?: string;
@@ -38,12 +39,14 @@ export function SchemaForm({ schema, fields, defaults, submitLabel = 'Save', onS
     fields.map((f) => {
       const value = defaults?.[f.name];
       if (f.type === 'checkbox') return [f.name, !!value];
+      if (f.type === 'multi') return [f.name, Array.isArray(value) ? value : []];
       return [f.name, Array.isArray(value) ? value.join(', ') : (value ?? '')];
     }),
   );
   const {
     register,
     handleSubmit,
+    control,
     setError,
     watch,
     formState: { errors, isSubmitting },
@@ -97,7 +100,23 @@ export function SchemaForm({ schema, fields, defaults, submitLabel = 'Save', onS
             <label htmlFor={common.id} className="mb-1 block text-sm font-medium">
               {f.label}
             </label>
-            {f.type === 'select' ? (
+            {f.type === 'multi' ? (
+              <Controller
+                name={f.name}
+                control={control}
+                render={({ field }) => (
+                  <MultiSelect id={common.id} value={Array.isArray(field.value) ? field.value : []} onChange={field.onChange} options={f.options ?? []} invalid={!!error} />
+                )}
+              />
+            ) : f.type === 'search' ? (
+              <Controller
+                name={f.name}
+                control={control}
+                render={({ field }) => (
+                  <SearchSelect id={common.id} value={String(field.value ?? '')} onChange={field.onChange} options={f.options ?? []} invalid={!!error} />
+                )}
+              />
+            ) : f.type === 'select' ? (
               <Select {...common}>
                 {f.blank !== undefined && <option value="">{f.blank}</option>}
                 {f.options?.map((o) => (

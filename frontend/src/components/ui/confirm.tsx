@@ -24,7 +24,7 @@ export function ConfirmHost() {
     useConfirm.setState({ request: null });
   };
   return (
-    <Dialog open={!!request} onClose={() => close(false)} title={request?.title ?? ''}>
+    <Dialog modal open={!!request} onClose={() => close(false)} title={request?.title ?? ''}>
       <p className="mb-4 text-sm text-muted">{request?.message}</p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => close(false)}>

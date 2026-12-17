@@ -64,6 +64,9 @@ export class SnapshotService {
         startDate: iso(project.startDate)!,
         currency: project.currency,
         exchangeRate: Number(project.exchangeRate),
+        ...(project.priceAdjustmentMode && num(project.priceAdjustmentValue)
+          ? { priceAdjustment: { mode: project.priceAdjustmentMode as 'PERCENT' | 'AMOUNT', value: num(project.priceAdjustmentValue)! } }
+          : {}),
       },
       settings: {
         ...settings.calculation,
@@ -136,7 +139,7 @@ export class SnapshotService {
         project: {
           clientName: project.clientName,
           description: project.description,
-          type: project.type,
+          type: project.types.join(', '),
           priority: project.priority,
           manager: project.manager?.name ?? null,
         },

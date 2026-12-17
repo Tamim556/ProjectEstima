@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard, PermissionsGuard, Public } from './common/auth';
 import { AllExceptionsFilter, AuditInterceptor, ResponseInterceptor } from './common/http';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ClientsModule } from './clients/clients.module';
 import { DepartmentsModule } from './departments/departments.module';
 import { DevelopersModule } from './developers/developers.module';
 import { EstimationModule } from './estimation/estimation.module';
@@ -57,6 +58,7 @@ class HealthController {
     UsersModule,
     RolesModule,
     PermissionsModule,
+    ClientsModule,
     DepartmentsModule,
     DevelopersModule,
     ProjectsModule,

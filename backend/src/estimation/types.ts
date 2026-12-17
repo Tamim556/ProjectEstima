@@ -102,7 +102,16 @@ export interface EngineDependency {
 }
 
 export interface EngineInput {
-  project: { id: string; name: string; code: string; startDate: string; currency: string; exchangeRate: number };
+  project: {
+    id: string;
+    name: string;
+    code: string;
+    startDate: string;
+    currency: string;
+    exchangeRate: number;
+    /** Raises (+) or lowers (-) the final price. Absent on older snapshots. */
+    priceAdjustment?: { mode: 'PERCENT' | 'AMOUNT'; value: number };
+  };
   settings: CalcSettings;
   holidays: { date: string; name: string }[];
   developers: EngineDeveloper[];
@@ -167,6 +176,9 @@ export interface CostResult {
   profitPct: number;
   profitMargin: number;
   quotation: number;
+  /** Present only when the price was adjusted. */
+  priceAdjustment?: number;
+  quotationBeforeAdjustment?: number;
   monthlyRecurring: number;
   annualRecurring: number;
   apiMonthlyRecurring: number;

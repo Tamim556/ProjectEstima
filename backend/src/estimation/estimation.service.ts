@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProjectStatus } from '@prisma/client';
 import { isDeepStrictEqual } from 'util';
 import { AuthUser, projectScope } from '../common/auth';
 import { PageQuery, activeOnly, day, iso, paginate } from '../common/dto';
@@ -11,6 +11,9 @@ import { Snapshot, SnapshotService } from './snapshot.service';
 import { ENGINE_VERSION, EstimateResult } from './types';
 
 export const toJson = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+
+/** Statuses where the quotation can still change. */
+const QUOTING: ProjectStatus[] = ['DRAFT', 'ESTIMATED', 'SENT', 'REJECTED'];
 
 const summary = {
   id: true,
@@ -58,7 +61,7 @@ export class EstimationService {
   async refresh(projectId: string) {
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
     const { cost, schedule } = this.compute(await this.snapshots.build(projectId));
-    if (project.status === 'DRAFT' || project.status === 'ESTIMATED') {
+    if (QUOTING.includes(project.status)) {
       await this.prisma.project.update({
         where: { id: projectId },
         data: { estimatedBudget: cost.quotation, estimatedDeadline: day(schedule.completionDate) },
@@ -73,7 +76,7 @@ export class EstimationService {
     if (!snapshot.engine.panels.length) throw new BadRequestException('Add at least one panel before estimating');
     const saved = await this.save(user, projectId, snapshot, this.compute(snapshot), label);
     await this.prisma.project.updateMany({
-      where: { id: projectId, status: 'DRAFT' },
+      where: { id: projectId, status: { in: ['DRAFT', 'REJECTED', 'SENT'] } },
       data: { status: 'ESTIMATED' },
     });
     await this.refresh(projectId);
@@ -121,7 +124,7 @@ export class EstimationService {
         data: { estimatedBudget: estimate.quotation, estimatedDeadline: estimate.completionDate },
       }),
       this.prisma.project.updateMany({
-        where: { id: estimate.projectId, status: { in: ['DRAFT', 'ESTIMATED'] } },
+        where: { id: estimate.projectId, status: { in: QUOTING } },
         data: { status: 'APPROVED' },
       }),
     ]);

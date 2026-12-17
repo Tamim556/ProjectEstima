@@ -6,8 +6,10 @@ import { Button, Card, Input, PageHeader, Select, Spinner, Table, Textarea } fro
 import { confirm } from '@/components/ui/confirm';
 import { ActiveStatus, EditButton, ScopeToggle } from '@/components/ui/data-list';
 import { FormDialog, SchemaForm } from '@/components/ui/form';
+import { Clients } from './clients-view';
+import { SearchSelect } from '@/components/ui/search-select';
 import { useAction, useGet, usePaged } from '@/hooks';
-import { cn, options, words } from '@/lib/utils';
+import { cn, currencyOptions, options, words } from '@/lib/utils';
 import { holidaySchema, userEditSchema, userSchema } from '@/schemas';
 import { api } from '@/services/api';
 import { useCan } from '@/stores/auth';
@@ -74,6 +76,13 @@ function GroupEditor({ group, initial }: { group: 'general' | 'calculation'; ini
                 <legend className="px-1 text-xs font-semibold">{title(key)}</legend>
                 {Object.entries(current as Json).map(([k, v]) => field(words(k), v, (next) => set(key, { ...(current as Json), [k]: next })))}
               </fieldset>
+            );
+          if (key === 'currency')
+            return (
+              <div key={key} className="text-xs text-muted">
+                <span className="mb-1 block">Base currency</span>
+                <SearchSelect ariaLabel="Base currency" value={String(current)} onChange={(v) => set(key, v)} options={currencyOptions(String(current))} />
+              </div>
             );
           return field(title(key), current, (next) => set(key, next));
         })}
@@ -344,6 +353,7 @@ export function SettingsView() {
     ['company', 'Company'],
     ['general', 'Project defaults'],
     ['calculation', 'Calculation'],
+    ...(can('projects:read') ? [['clients', 'Clients']] : []),
     ['holidays', 'Public holidays'],
     ...(can('users:manage') ? [['users', 'Users'], ['roles', 'Roles']] : []),
   ];
@@ -366,6 +376,7 @@ export function SettingsView() {
         {tab === 'company' && <CompanyEditor initial={data.company} />}
         {tab === 'general' && <GroupEditor key="general" group="general" initial={data.general} />}
         {tab === 'calculation' && <GroupEditor key="calculation" group="calculation" initial={data.calculation} />}
+        {tab === 'clients' && <Clients />}
         {tab === 'holidays' && <Holidays />}
         {tab === 'users' && <Users />}
         {tab === 'roles' && <Roles />}

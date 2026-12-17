@@ -57,7 +57,7 @@ export interface Project {
   isActive: boolean;
   clientName: string;
   description: string | null;
-  type: string;
+  types: string[];
   managerId: string | null;
   manager: { id: string; name: string } | null;
   startDate: string;
@@ -69,6 +69,12 @@ export interface Project {
   status: string;
   estimatedBudget?: number | null;
   estimatedDeadline: string | null;
+  clientBudget?: number | null;
+  priceAdjustmentMode?: string | null;
+  priceAdjustmentValue?: number | null;
+  requestedDeadline: string | null;
+  quotationNumber: string | null;
+  quotationValidUntil: string | null;
   actualBudget?: number | null;
   actualCompletionDate: string | null;
   developers: string[];
@@ -211,6 +217,8 @@ export interface Cost {
   profitPct: number;
   profitMargin: number;
   quotation: number;
+  priceAdjustment?: number;
+  quotationBeforeAdjustment?: number;
   monthlyRecurring: number;
   annualRecurring: number;
   apiMonthlyRecurring: number;
@@ -325,4 +333,15 @@ export interface Dashboard {
     developers: string[];
     status: string;
   }[];
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  contactPerson: string | null;
+  email: string | null;
+  phone: string | null;
+  notes: string | null;
+  isActive: boolean;
+  projects: number;
 }

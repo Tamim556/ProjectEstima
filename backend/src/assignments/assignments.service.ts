@@ -37,7 +37,9 @@ export class AssignmentsService {
   }
 
   async create(user: AuthUser, projectId: string, dto: CreateAssignmentDto) {
-    await findEditableProject(this.prisma, user, projectId);
+    const project = await findEditableProject(this.prisma, user, projectId);
+    if (['DRAFT', 'ESTIMATED', 'SENT', 'REJECTED'].includes(project.status))
+      throw new ConflictException('Developers can be assigned once the quotation is approved');
     const row = await this.serializable(async (tx) => {
       await this.validate(tx, projectId, dto);
       return tx.developerAssignment.create({

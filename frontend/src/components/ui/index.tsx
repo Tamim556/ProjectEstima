@@ -2,8 +2,9 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { AlertTriangle, Inbox, Loader2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Inbox, Loader2, X } from 'lucide-react';
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { cn, words } from '@/lib/utils';
 
 // Compact shadcn-style primitives.
@@ -77,6 +78,8 @@ const TONES: Record<string, string> = {
   COMPLETED: 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300',
   IN_PROGRESS: 'border-blue-500/40 text-blue-700 dark:text-blue-300',
   ESTIMATED: 'border-violet-500/40 text-violet-700 dark:text-violet-300',
+  SENT: 'border-sky-500/40 text-sky-700 dark:text-sky-300',
+  REJECTED: 'border-red-500/40 text-red-700 dark:text-red-300',
   ON_HOLD: 'border-amber-500/40 text-amber-700 dark:text-amber-300',
   ACTIVE: 'border-transparent bg-blue-500/20 text-blue-800 dark:text-blue-200',
   INACTIVE: 'border-transparent bg-slate-500/15 text-muted',
@@ -150,17 +153,57 @@ export function Table<T>({ columns, rows, rowKey, empty = 'Nothing here yet' }: 
   );
 }
 
-export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
+/**
+ * Forms (add / edit) open as a full page inside the app, with a Back button; the browser Back button
+ * and Esc also close it. Only small yes/no questions pass `modal` to stay a popup.
+ */
+export function Dialog({ open, onClose, title, children, wide, modal }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean; modal?: boolean }) {
+  const closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
+  const asPage = !modal;
+
+  React.useEffect(() => {
+    if (!open || !asPage) return;
+    history.pushState({ dialogPage: true }, '');
+    let fromBrowser = false;
+    const onPop = () => {
+      fromBrowser = true;
+      closeRef.current();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+      // Closed by Save/Back button: drop the history entry we added (but never undo a real navigation).
+      if (!fromBrowser && history.state?.dialogPage) history.back();
+    };
+  }, [open, asPage]);
+
+  if (asPage) {
+    if (!open || typeof document === 'undefined') return null;
+    return createPortal(
+      <div role="region" aria-label={title} className="fixed bottom-0 left-0 right-0 top-16 z-[15] overflow-y-auto bg-bg lg:left-60">
+        <div className={cn('mx-auto p-4 md:p-6', wide ? 'max-w-3xl' : 'max-w-xl')}>
+          <Button variant="ghost" size="sm" className="-ml-2 mb-3" onClick={onClose}>
+            <ArrowLeft className="h-4 w-4" /> Back
+          </Button>
+          <h1 className="mb-4 text-2xl font-bold tracking-tight">{title}</h1>
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm md:p-6">{children}</div>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className={cn(
-            'fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-text shadow-xl',
-            wide ? 'max-w-3xl' : 'max-w-md',
-          )}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-text shadow-xl"
         >
           <div className="mb-4 flex items-center justify-between gap-3">
             <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>

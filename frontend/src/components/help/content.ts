@@ -34,7 +34,7 @@ export const TOPICS: Topic[] = [
         sections: [
           {
             title: 'The idea',
-            text: 'You describe a project as panels (modules), add third-party APIs and extra tasks, and assign developers. The system calculates the cost, the client quotation and the delivery date. After approval you record actual work and compare it with the estimate.',
+            text: 'Every project has two phases. First you make a **quotation**: describe the project as panels (modules), add third-party APIs and extra tasks, and the system calculates the budget and the delivery deadline. You send the quotation to the client. When the client approves it, **delivery** starts: you assign developers, follow the timeline and record actual work against the quoted price.',
           },
           {
             title: 'The usual order',
@@ -42,8 +42,10 @@ export const TOPICS: Topic[] = [
               'Add your team in [Developers](/developers).',
               'Add the services you integrate with in the [API Catalog](/apis).',
               'Check company details and calculation values in [Settings](/settings).',
-              'Create a project in [Projects](/projects) and follow the wizard.',
-              'Save and approve an estimate, then download the report.',
+              'Create a project in [Projects](/projects) and follow the quotation wizard.',
+              'Save the price, download the client quotation and send it.',
+              'When the client agrees, click **Client approved**. If not, click **Client rejected** and revise it.',
+              'After approval, assign developers and start delivery.',
               'Record actual hours and expenses while the project runs.',
             ],
           },
@@ -59,26 +61,26 @@ export const TOPICS: Topic[] = [
       },
       {
         slug: 'first-estimate',
-        title: 'Your first estimate',
-        summary: 'From an empty project to a downloadable quotation.',
+        title: 'Your first quotation',
+        summary: 'From an empty project to a quotation you can send.',
         sections: [
           {
             title: 'Steps',
             steps: [
               'Open [Projects](/projects) and click **New estimation**.',
-              'Fill in the project information and click **Create and continue**.',
+              'Fill in the project information. Add the **Client budget** and **Client deadline** if the client gave them. Click **Create and continue**.',
               'On **Panels**, click **Add panel** for each module, such as Admin panel or Customer portal.',
               'On **APIs**, click **Add integration** for each outside service. Skip this if there are none.',
-              'On **Team**, click **Assign developer** and choose the panel, developer, role and allocation.',
-              'On **Requirements**, click **Add task or expense** for design, hosting, testing and similar work.',
-              'On **Estimate**, check the figures and the timeline, then click **Save as estimate version**.',
-              'On **Review & report**, click **Approve**, then **PDF**, **Excel** or **CSV**.',
+              'On **Extra costs**, click **Add task or expense** for design, hosting, testing and similar work.',
+              'On **Price & deadline**, check the figures and the delivery date, then click **Save as estimate version**.',
+              'On **Send quotation**, check the budget and deadline against the client’s, and download the **Client quotation** PDF.',
+              'Back on the project page, click **Mark as sent**. When the client replies, click **Client approved** or **Client rejected**.',
             ],
           },
           {
             title: 'Good to know',
             bullets: [
-              'The **Live estimate** box beside steps 1 to 5 updates as you add things.',
+              'The **Live estimate** box beside steps 1 to 4 updates as you add things.',
               'You can leave the wizard at any time. Open the project and click **Wizard** to return.',
               'Always read the **Warnings** before approving. They point to missing or doubtful input.',
             ],
@@ -224,8 +226,8 @@ export const TOPICS: Topic[] = [
             title: 'Create it',
             steps: [
               'Click **New estimation** in [Projects](/projects).',
-              'Enter **Project name**, **Project code** (unique, such as HRM-001) and **Client name**.',
-              'Choose **Project type**, **Project manager**, **Start date** and **Priority**.',
+              'Enter **Project name** and **Project code** (unique, such as HRM-001), then pick the **Client name** from the dropdown (add clients in Settings > Clients).',
+              'Choose one or more **Project type** values, **Project manager**, **Start date** and **Priority**.',
               'Set the **Currency**. An **Exchange rate** box appears only if it differs from the base currency.',
               'Click **Create and continue**.',
             ],
@@ -248,7 +250,9 @@ export const TOPICS: Topic[] = [
             title: 'What you can do',
             text: 'Open a project from [Projects](/projects).',
             bullets: [
-              'Use the tabs: Overview, Panels, APIs, Team, Tasks & expenses, Estimate, Timeline, Scenarios and Tracking.',
+              'The **Quotation** tabs come first: Overview, Panels, APIs, Tasks & expenses, Price, Deadline and What-if teams.',
+              'The **Delivery** tabs, Team and Tracking, unlock when the client approves the quotation.',
+              'The bar at the top shows the stage and the next step, such as **Mark as sent** or **Client approved**.',
               'Click **Edit** to change the project information, or **Wizard** for the guided steps.',
               'Use **Change status…** to move the project forward.',
               '**Recent activity** lists who changed what.',
@@ -258,8 +262,10 @@ export const TOPICS: Topic[] = [
             title: 'Project statuses',
             bullets: [
               '**Draft**: being set up.',
-              '**Estimated**: an estimate version has been saved.',
-              '**Approved**: an estimate is approved and is now the baseline.',
+              '**Estimated**: a price has been saved. The quotation is ready to send.',
+              '**Sent**: the quotation is with the client.',
+              '**Rejected**: the client said no. Revise the scope or price and save a new version.',
+              '**Approved**: the client agreed. The price and deadline are now the baseline and delivery can start.',
               '**In Progress**, **On Hold**, **Completed**: you set these from **Change status…**.',
               '**Cancelled**: stopped. It can be returned to Draft.',
             ],
@@ -328,6 +334,7 @@ export const TOPICS: Topic[] = [
         sections: [
           {
             title: 'Assign a developer',
+            text: 'Available after the client approves the quotation.',
             steps: [
               'Open the project and choose the **Team** tab.',
               'Click **Assign developer** and choose **Panel**, **Developer** and **Role**.',
@@ -383,6 +390,16 @@ export const TOPICS: Topic[] = [
               'Click **Save as estimate version**.',
               'Click **Approve** on the version that should be the baseline.',
               'Click **PDF**, **Excel** or **CSV** to create and download a report.',
+            ],
+          },
+          {
+            title: 'Raise or lower the price',
+            steps: [
+              'On the **Price** tab, find the **Adjust price** box.',
+              'Choose **Increase** or **Decrease**, then **By** percent or amount. Or choose **Set the final price** and type the price you want.',
+              'Check the **New price** line, then click **Apply**.',
+              'Click **Save as estimate version** so the quotation PDF uses the new price.',
+              'Click **Remove adjustment** to go back to the calculated price.',
             ],
           },
           {
@@ -634,6 +651,16 @@ export const TOPICS: Topic[] = [
               'Hours per screen and per CRUD module, authentication and role hours.',
               'QA, project management, contingency and profit percentages.',
               'Default hourly rates, daily hours and weekend days.',
+            ],
+          },
+          {
+            title: 'Clients',
+            steps: [
+              'Choose the **Clients** tab.',
+              'Click **Add client**, enter the name (and contact details if you like) and save.',
+              'Use the pencil to edit, the switch to make a client inactive, or the bin to delete one.',
+              'A client that still has projects cannot be deleted. Switch it to inactive instead.',
+              'Active clients appear in the **Client name** dropdown on the project form.',
             ],
           },
           {

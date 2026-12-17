@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Plus, Trash2, Wand2 } from 'lucide-react';
+import { Check, Lock, Plus, Trash2, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -16,6 +16,7 @@ import { api } from '@/services/api';
 import { useCan } from '@/stores/auth';
 import type { Project } from '@/types';
 import { PROJECT_STATUSES, PROJECT_TYPES, ProjectForm } from './project-form';
+import { DELIVERY_STATUSES, DeliveryLocked, QuotationCard, WorkflowBar } from './quotation';
 import { ApisSection, ExpensesSection, PanelsSection, TeamSection } from './sections';
 import { TrackingSection } from './tracking';
 
@@ -25,6 +26,14 @@ export function ProjectList() {
   const [type, setType] = useState('');
   const [editing, setEditing] = useState<Project | null>(null);
   const list = usePaged<Project>('/projects', { status, type });
+  const { act } = useAction();
+  const remove = async (p: Project) => {
+    if (await confirm('Delete project', `${p.name} will be removed from all lists. This cannot be undone from the app.`))
+      act(async () => {
+        await api.delete(`/projects/${p.id}`);
+        setEditing(null);
+      }, 'Project deleted');
+  };
   return (
     <>
       <PageHeader
@@ -76,7 +85,24 @@ export function ProjectList() {
           { header: 'Priority', cell: (p) => words(p.priority) },
           { header: 'Status', cell: (p) => <Badge value={p.status} /> },
           { header: 'Active', cell: (p) => <ActiveStatus name={p.name} active={p.isActive} path={`/projects/${p.id}`} editable={can('projects:write')} /> },
-          ...(can('projects:write') ? [{ header: '', align: 'right' as const, cell: (p: Project) => <EditButton label={p.name} onClick={() => setEditing(p)} /> }] : []),
+          ...(can('projects:write') || can('projects:delete')
+            ? [
+                {
+                  header: '',
+                  align: 'right' as const,
+                  cell: (p: Project) => (
+                    <div className="flex justify-end gap-1">
+                      {can('projects:write') && <EditButton label={p.name} onClick={() => setEditing(p)} />}
+                      {can('projects:delete') && (
+                        <Button variant="ghost" size="icon" aria-label={`Delete ${p.name}`} title="Delete" onClick={() => remove(p)}>
+                          <Trash2 className="h-4 w-4 text-danger" />
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       <Dialog open={!!editing} onClose={() => setEditing(null)} title="Edit project" wide>
@@ -118,7 +144,7 @@ export function NewProject() {
   );
 }
 
-const STEPS = ['Project', 'Panels', 'APIs', 'Team', 'Requirements', 'Estimate', 'Review & report'];
+const STEPS = ['Project', 'Panels', 'APIs', 'Extra costs', 'Price & deadline', 'Send quotation'];
 
 function Steps({ step, id }: { step: number; id?: string }) {
   return (
@@ -150,9 +176,9 @@ export function Wizard({ id, step }: { id: string; step: number }) {
 
   return (
     <>
-      <PageHeader title={`Estimation wizard: ${project.name}`} description={project.code} />
+      <PageHeader title={`Quotation wizard: ${project.name}`} description={project.code} />
       <Steps step={step} id={id} />
-      <div className={cn('grid items-start gap-4', can('estimates:read') && step < 6 && 'xl:grid-cols-[minmax(0,1fr)_17rem]')}>
+      <div className={cn('grid items-start gap-4', can('estimates:read') && step < 5 && 'xl:grid-cols-[minmax(0,1fr)_17rem]')}>
         <div className="min-w-0 space-y-4">
           {step === 1 && (
             <Card title="Step 1: Project information">
@@ -161,25 +187,17 @@ export function Wizard({ id, step }: { id: string; step: number }) {
           )}
           {step === 2 && <PanelsSection project={project} canWrite={canWrite} />}
           {step === 3 && <ApisSection project={project} canWrite={canWrite} />}
-          {step === 4 && (
-            <>
-              <p className="text-sm text-muted">
-                Missing someone? <Link href="/developers" className="text-primary">Manage developers</Link>, then assign them here.
-              </p>
-              <TeamSection project={project} canWrite={canWrite} />
-            </>
-          )}
-          {step === 5 && <ExpensesSection project={project} canWrite={canWrite} />}
-          {step === 6 && (
+          {step === 4 && <ExpensesSection project={project} canWrite={canWrite} />}
+          {step === 5 && (
             <>
               <EstimationSection project={project} />
               <TimelineSection project={project} />
             </>
           )}
-          {step === 7 && (
+          {step === 6 && (
             <>
-              <LiveSummary projectId={id} />
-              <p className="text-sm text-muted">Save a version on step 6, then approve it here and download the report.</p>
+              <QuotationCard project={project} />
+              <p className="text-sm text-muted">Save a version on step 5, download the client quotation, and send it. When the client agrees, approve it here or on the project page.</p>
               <EstimateHistory project={project} />
             </>
           )}
@@ -187,14 +205,14 @@ export function Wizard({ id, step }: { id: string; step: number }) {
             <Button variant="outline" disabled={step <= 1} onClick={() => go(step - 1)}>
               Back
             </Button>
-            {step < 7 ? (
+            {step < 6 ? (
               <Button onClick={() => go(step + 1)}>Next</Button>
             ) : (
               <Button onClick={() => router.push(`/projects/${id}`)}>Finish</Button>
             )}
           </div>
         </div>
-        {can('estimates:read') && step < 6 && (
+        {can('estimates:read') && step < 5 && (
           <div className="xl:sticky xl:top-4">
             <LiveSummary projectId={id} />
           </div>
@@ -206,7 +224,9 @@ export function Wizard({ id, step }: { id: string; step: number }) {
 
 const NEXT_STATUS: Record<string, string[]> = {
   DRAFT: ['CANCELLED'],
-  ESTIMATED: ['DRAFT', 'CANCELLED'],
+  ESTIMATED: ['DRAFT', 'SENT', 'REJECTED', 'CANCELLED'],
+  SENT: ['ESTIMATED', 'REJECTED', 'CANCELLED'],
+  REJECTED: ['ESTIMATED', 'CANCELLED'],
   APPROVED: ['IN_PROGRESS', 'ON_HOLD', 'CANCELLED'],
   IN_PROGRESS: ['ON_HOLD', 'COMPLETED', 'CANCELLED'],
   ON_HOLD: ['IN_PROGRESS', 'CANCELLED'],
@@ -248,32 +268,34 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
   const canWrite = can('projects:write') && !['COMPLETED', 'CANCELLED'].includes(project.status);
   const costs = can('estimates:read');
 
+  const delivering = DELIVERY_STATUSES.includes(project.status);
+  // Quotation tabs first, then the delivery tabs that open once the client approves.
   const tabs = [
-    ['overview', 'Overview', true],
-    ['panels', 'Panels', true],
-    ['apis', 'APIs', true],
-    ['team', 'Team', true],
-    ['expenses', 'Tasks & expenses', true],
-    ['estimate', 'Estimate', costs],
-    ['timeline', 'Timeline', true],
-    ['scenarios', 'Scenarios', costs],
-    ['tracking', 'Tracking', true],
+    ['overview', 'Overview', true, false],
+    ['panels', 'Panels', true, false],
+    ['apis', 'APIs', true, false],
+    ['expenses', 'Tasks & expenses', true, false],
+    ['estimate', 'Price', costs, false],
+    ['timeline', 'Deadline', true, false],
+    ['scenarios', 'What-if teams', costs, false],
+    ['team', 'Team', true, true],
+    ['tracking', 'Tracking', true, true],
   ] as const;
   const active = tabs.some(([key, , show]) => key === tab && show) ? tab : 'overview';
   const hints: Record<string, string> = {
-    panels: 'Step 1: list the parts of the software and how long each takes.',
-    apis: 'Step 2: add outside services such as SMS or payment. Skip if there are none.',
-    team: 'Step 3: choose who works on each panel.',
-    expenses: 'Step 4: add other costs such as design, hosting or licences.',
-    estimate: 'Step 5: check the price, save it and download the report.',
-    timeline: 'When each piece of work happens, and the delivery date.',
+    panels: 'Quotation 1: list the parts of the software and how long each takes.',
+    apis: 'Quotation 2: add outside services such as SMS or payment. Skip if there are none.',
+    expenses: 'Quotation 3: add other costs such as design, hosting or licences.',
+    estimate: 'Quotation 4: check the price, save it and download the client quotation.',
+    timeline: 'The estimated delivery date, worked out from the scope.',
     scenarios: 'Compare different teams before deciding.',
-    tracking: 'Record real hours and costs while the project runs.',
+    team: 'Delivery: choose who works on each panel.',
+    tracking: 'Delivery: record real hours and costs while the project runs.',
   };
 
   const facts: [string, React.ReactNode][] = [
     ['Client', project.clientName],
-    ['Type', words(project.type)],
+    ['Type', project.types.map(words).join(', ')],
     ['Manager', project.manager?.name ?? '—'],
     ['Priority', words(project.priority)],
     ['Currency', project.currency],
@@ -340,15 +362,19 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
           </>
         }
       />
+      <WorkflowBar project={project} />
       <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
-        {tabs.filter(([, , show]) => show).map(([key, label]) => (
-          <Link
-            key={key}
-            href={`/projects/${id}?tab=${key}`}
-            className={cn('whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm', active === key && 'border-primary font-semibold text-primary')}
-          >
-            {label}
-          </Link>
+        {tabs.filter(([, , show]) => show).map(([key, label, , isDelivery], i, shown) => (
+          <span key={key} className="flex items-center">
+            {isDelivery && !shown[i - 1]?.[3] && <span aria-hidden className="mx-2 h-5 w-px bg-border" />}
+            <Link
+              href={`/projects/${id}?tab=${key}`}
+              className={cn('flex items-center gap-1 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm', active === key && 'border-primary font-semibold text-primary', isDelivery && !delivering && 'text-muted')}
+            >
+              {label}
+              {isDelivery && !delivering && <Lock className="h-3 w-3" />}
+            </Link>
+          </span>
         ))}
       </nav>
 
@@ -356,6 +382,8 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
 
       {active === 'overview' && (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="space-y-4">
+          <QuotationCard project={project} />
           <Card title="Project overview">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {facts.map(([label, value]) => (
@@ -367,6 +395,7 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
             </dl>
             {project.description && <p className="mt-4 whitespace-pre-wrap text-sm">{project.description}</p>}
           </Card>
+          </div>
           <div className="space-y-4">
             {costs && <LiveSummary projectId={id} />}
             {can('projects:write') && <Activity projectId={id} />}
@@ -375,12 +404,12 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
       )}
       {active === 'panels' && <PanelsSection project={project} canWrite={canWrite} />}
       {active === 'apis' && <ApisSection project={project} canWrite={canWrite} />}
-      {active === 'team' && <TeamSection project={project} canWrite={canWrite} />}
+      {active === 'team' && (delivering ? <TeamSection project={project} canWrite={canWrite} /> : <DeliveryLocked project={project} />)}
       {active === 'expenses' && <ExpensesSection project={project} canWrite={canWrite} />}
       {active === 'estimate' && <EstimationSection project={project} />}
       {active === 'timeline' && <TimelineSection key={project.startDate} project={project} />}
       {active === 'scenarios' && <ScenariosSection project={project} />}
-      {active === 'tracking' && <TrackingSection project={project} />}
+      {active === 'tracking' && (delivering ? <TrackingSection project={project} /> : <DeliveryLocked project={project} />)}
 
       <Dialog open={editing} onClose={() => setEditing(false)} title="Edit project" wide>
         <ProjectForm project={project} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />

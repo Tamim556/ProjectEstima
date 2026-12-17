@@ -123,7 +123,7 @@ async function main() {
       code: 'HRM-001',
       clientName: 'Sample Client Ltd',
       description: 'Demonstration project: human resource management system.',
-      type: 'SAAS_PLATFORM',
+      types: ['SAAS_PLATFORM'],
       managerId: manager.id,
       startDate: day(startDate),
       currency: 'USD',

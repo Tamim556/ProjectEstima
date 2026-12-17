@@ -1,6 +1,7 @@
 'use client';
 
 import { Download } from 'lucide-react';
+import { AdjustPrice } from './adjust-price';
 import { Badge, Button, Card, ErrorState, Spinner, Stat, Table } from '@/components/ui';
 import { confirm } from '@/components/ui/confirm';
 import { useAction, useGet } from '@/hooks';
@@ -61,6 +62,9 @@ export function EstimationSection({ project }: { project: Project }) {
     ['Internal development cost', cost.baseProjectCost, true],
     [`Contingency (${cost.contingencyPct}%)`, cost.contingencyCost],
     [`Profit margin (${cost.profitPct}%)`, cost.profitMargin],
+    ...(cost.priceAdjustment
+      ? ([[cost.priceAdjustment > 0 ? 'Price increase' : 'Discount', cost.priceAdjustment]] as [string, number][])
+      : []),
     ['Final client quotation', cost.quotation, true],
   ];
   const buckets: Record<string, string> = {
@@ -75,6 +79,9 @@ export function EstimationSection({ project }: { project: Project }) {
         <Stat label="Completion date" value={schedule.completionDate ?? 'Unschedulable'} hint={`${schedule.totalWorkingDays} working days`} />
         <Stat label="Recurring" value={`${amount(cost.monthlyRecurring)} /mo`} hint={`${amount(cost.annualRecurring)} per year`} />
       </div>
+      {can('projects:write') && ['DRAFT', 'ESTIMATED', 'SENT', 'REJECTED'].includes(project.status) && (
+        <AdjustPrice key={`${project.priceAdjustmentMode}${project.priceAdjustmentValue}`} project={project} before={cost.quotationBeforeAdjustment ?? cost.quotation} currency={cost.currency} />
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="Cost calculation">
           <Table
@@ -149,11 +156,11 @@ export function EstimateHistory({ project }: { project: Project }) {
   const { data } = useGet<Estimate[]>(`/projects/${project.id}/estimates${query({ pageSize: 100 })}`);
   if (!data) return <Spinner />;
 
-  const report = (estimateId: string, format: string) =>
+  const report = (estimateId: string, format: string, kind: 'ESTIMATION' | 'QUOTATION' = 'ESTIMATION') =>
     act(async () => {
-      const { id } = await api.post<{ id: string }>('/reports', { estimateId, format });
+      const { id } = await api.post<{ id: string }>('/reports', { estimateId, format, kind });
       await api.download(`/reports/${id}/download`);
-    }, `${format} report generated`);
+    }, kind === 'QUOTATION' ? 'Quotation PDF ready' : `${format} report generated`);
 
   return (
     <Card title="Saved estimates & reports">
@@ -183,10 +190,15 @@ export function EstimateHistory({ project }: { project: Project }) {
                     Approve
                   </Button>
                 )}
+                {can('reports:read') && (
+                  <Button size="sm" variant={e.status === 'APPROVED' ? 'outline' : 'primary'} onClick={() => report(e.id, 'PDF', 'QUOTATION')}>
+                    <Download className="h-3 w-3" /> Client quotation
+                  </Button>
+                )}
                 {can('reports:read') &&
                   ['PDF', 'XLSX', 'CSV'].map((f) => (
                     <Button key={f} variant="outline" size="sm" onClick={() => report(e.id, f)}>
-                      <Download className="h-3 w-3" /> {f === 'XLSX' ? 'Excel' : f}
+                      <Download className="h-3 w-3" /> {f === 'XLSX' ? 'Excel' : f} (internal)
                     </Button>
                   ))}
               </span>

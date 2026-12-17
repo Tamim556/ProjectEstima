@@ -20,7 +20,7 @@ export class ReportsController {
 
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateReportDto) {
-    return this.reports.create(user, dto.estimateId, dto.format);
+    return this.reports.create(user, dto.estimateId, dto.format, dto.kind);
   }
 
   @Get(':id/download')

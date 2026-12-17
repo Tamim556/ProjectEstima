@@ -51,12 +51,15 @@ export const projectSchema = z.object({
   code: z.string().trim().regex(/^[A-Za-z0-9_-]{2,30}$/, '2-30 letters, numbers, - or _'),
   clientName: text('Client'),
   description: optionalText,
-  type: text('Type'),
+  types: z.array(z.string()).min(1, 'Pick at least one type'),
   managerId: optionalId,
   startDate: date,
   priority: text('Priority'),
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, '3 letter code'),
   exchangeRate: num(0.000001, 1e6),
+  clientBudget: optionalNum(0, 1e12),
+  requestedDeadline: optionalDate,
+  quotationValidUntil: optionalDate,
   contingencyPct: optionalNum(0, 200),
   profitPct: optionalNum(0, 500),
 });
@@ -157,6 +160,14 @@ export const userSchema = z.object({
 export const userEditSchema = userSchema.omit({ role: true }).extend({
   password: z.preprocess((v) => v || undefined, password.optional()),
   developerId: optionalId,
+});
+
+export const clientSchema = z.object({
+  name: text('Client name'),
+  contactPerson: optionalText,
+  email: z.preprocess(blank, z.email('Enter a valid email').nullable()),
+  phone: optionalText,
+  notes: optionalText,
 });
 
 export const holidaySchema = z.object({ date, name: text('Name') });

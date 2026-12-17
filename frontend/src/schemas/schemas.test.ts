@@ -61,7 +61,7 @@ describe('cross-field rules', () => {
   });
 
   it('upper-cases the currency and validates the project code', () => {
-    const base = { name: 'Proj', code: 'A B', clientName: 'C', type: 'ERP', startDate: '2027-01-01', priority: 'LOW', currency: 'usd', exchangeRate: '1' };
+    const base = { name: 'Proj', code: 'A B', clientName: 'C', types: ['ERP'], startDate: '2027-01-01', priority: 'LOW', currency: 'usd', exchangeRate: '1' };
     expect(projectSchema.safeParse(base).success).toBe(false);
     expect(projectSchema.parse({ ...base, code: 'AB-1' }).currency).toBe('USD');
   });

@@ -111,7 +111,7 @@ describe('ProjectEstima API', () => {
           name: 'E2E project',
           code: 'E2E-1',
           clientName: 'Client',
-          type: 'WEB_APPLICATION',
+          types: ['WEB_APPLICATION'],
           startDate: '2027-01-04',
           currency: 'USD',
         })
@@ -127,6 +127,42 @@ describe('ProjectEstima API', () => {
         })
         .expect(201);
       ids.panel = panel.body.data.id;
+    });
+
+    it('quotes without developers, then approves', async () => {
+      // No developers yet: work is priced at the default rates in Settings.
+      const early = await as(admin)
+        .post(`/projects/${ids.project}/assignments`, { panelId: ids.panel, developerId: ids.fe, role: 'FRONTEND', allocationPct: 100, startDate: '2027-01-04', expectedEndDate: '2027-03-31' })
+        .expect(409);
+      expect(early.body.error.message).toContain('quotation is approved');
+
+      const preview = (await as(admin).get(`/projects/${ids.project}/estimate/preview`).expect(200)).body.data;
+      expect(preview.cost.quotation).toBeGreaterThan(0);
+      expect(preview.schedule.completionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+      const draft = (await as(admin).get(`/projects/${ids.project}`).expect(200)).body.data;
+      expect(draft.quotationNumber).toMatch(/^Q-\d{4}-\d{4}$/);
+
+      await as(admin).patch(`/projects/${ids.project}`, { clientBudget: 1000, requestedDeadline: '2027-01-10', quotationValidUntil: '2027-02-01' }).expect(200);
+      const saved = await as(admin).post(`/projects/${ids.project}/estimates`, {}).expect(201);
+      ids.estimate = saved.body.data.id;
+      const quoted = (await as(admin).get(`/projects/${ids.project}`).expect(200)).body.data;
+      expect(quoted).toMatchObject({ status: 'ESTIMATED', clientBudget: 1000, requestedDeadline: '2027-01-10', quotationValidUntil: '2027-02-01' });
+      expect(quoted.estimatedBudget).toBe(preview.cost.quotation);
+
+      // Sent, rejected, revised, sent again, then approved.
+      await as(admin).patch(`/projects/${ids.project}`, { status: 'SENT' }).expect(200);
+      await as(admin).patch(`/projects/${ids.project}`, { status: 'REJECTED' }).expect(200);
+      await as(admin).post(`/projects/${ids.project}/estimates`, {}).expect(201);
+      expect((await as(admin).get(`/projects/${ids.project}`).expect(200)).body.data.status).toBe('ESTIMATED');
+      await as(admin).patch(`/projects/${ids.project}`, { status: 'SENT' }).expect(200);
+      await as(admin).patch(`/projects/${ids.project}`, { status: 'IN_PROGRESS' }).expect(409);
+
+      await as(admin).post(`/estimates/${ids.estimate}/approve`).expect(200);
+      await as(admin).patch(`/developers/${ids.fe}`, { monthlySalary: 9999 }).expect(200);
+      const verify = await as(admin).get(`/estimates/${ids.estimate}/verify`).expect(200);
+      expect(verify.body.data).toMatchObject({ reproduced: true, quotation: preview.cost.quotation });
+      expect((await as(admin).get(`/projects/${ids.project}`).expect(200)).body.data).toMatchObject({ status: 'APPROVED', estimatedBudget: preview.cost.quotation });
     });
 
     it('prevents a developer being booked beyond capacity', async () => {
@@ -159,21 +195,25 @@ describe('ProjectEstima API', () => {
       await as(admin).del(`/projects/${ids.project}/assignments/${created}`).expect(200);
     });
 
-    it('calculates, saves and approves an estimate that stays reproducible', async () => {
-      const preview = await as(admin).get(`/projects/${ids.project}/estimate/preview`).expect(200);
-      // 80h x 20 + 100h x 25 = 4100; PM 10% ; contingency 10% ; profit 20%
-      expect(preview.body.data.cost).toMatchObject({ baseDevelopmentCost: 4100, baseProjectCost: 4510, quotation: 5953.2 });
-      expect(preview.body.data.schedule.completionDate).toBe('2027-01-20');
+    it('adjusts the price up and down while the quotation is open', async () => {
+      const draft = (await as(admin).post('/projects', { name: 'Adjust me', code: 'ADJ-1', clientName: 'Client', types: ['ERP'], startDate: '2027-01-04', currency: 'USD' }).expect(201)).body.data;
+      await as(admin).post(`/projects/${draft.id}/panels`, { name: 'Core', frontendHours: 40, backendHours: 40, qaHours: 0, databaseComplexity: 'LOW' }).expect(201);
+      const price = async () => (await as(admin).get(`/projects/${draft.id}/estimate/preview`).expect(200)).body.data.cost;
+      const base = (await price()).quotation;
 
-      const saved = await as(admin).post(`/projects/${ids.project}/estimates`, {}).expect(201);
-      ids.estimate = saved.body.data.id;
-      await as(admin).post(`/estimates/${ids.estimate}/approve`).expect(200);
+      await as(admin).patch(`/projects/${draft.id}`, { priceAdjustmentMode: 'PERCENT', priceAdjustmentValue: -10 }).expect(200);
+      const lower = await price();
+      expect(lower.quotation).toBeCloseTo(base * 0.9, 1);
+      expect(lower).toMatchObject({ quotationBeforeAdjustment: base });
 
-      await as(admin).patch(`/developers/${ids.fe}`, { monthlySalary: 9999 }).expect(200);
-      const verify = await as(admin).get(`/estimates/${ids.estimate}/verify`).expect(200);
-      expect(verify.body.data).toMatchObject({ reproduced: true, quotation: 5953.2 });
-      const project = await as(admin).get(`/projects/${ids.project}`).expect(200);
-      expect(project.body.data).toMatchObject({ status: 'APPROVED', estimatedBudget: 5953.2 });
+      await as(admin).patch(`/projects/${draft.id}`, { priceAdjustmentMode: 'AMOUNT', priceAdjustmentValue: 500 }).expect(200);
+      expect((await price()).quotation).toBeCloseTo(base + 500, 1);
+      await as(admin).patch(`/projects/${draft.id}`, { priceAdjustmentMode: 'PERCENT', priceAdjustmentValue: -150 }).expect(400);
+
+      await as(admin).patch(`/projects/${draft.id}`, { priceAdjustmentMode: null, priceAdjustmentValue: null }).expect(200);
+      const cleared = await price();
+      expect(cleared.quotation).toBe(base);
+      expect(cleared.priceAdjustment).toBeUndefined();
     });
 
     it('compares scenarios', async () => {
@@ -203,6 +243,21 @@ describe('ProjectEstima API', () => {
         expect((file.body as Buffer).length).toBeGreaterThan(500);
         expect((file.body as Buffer).toString('latin1', 0, magic.length)).toBe(magic);
       }
+    });
+
+    it('makes a client quotation PDF without internal costs', async () => {
+      const report = await as(admin).post('/reports', { estimateId: ids.estimate, format: 'PDF', kind: 'QUOTATION' }).expect(201);
+      const file = await as(admin)
+        .get(`/reports/${report.body.data.id}/download`)
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect((file.body as Buffer).toString('latin1', 0, 4)).toBe('%PDF');
+      expect(file.headers['content-disposition']).toContain('quotation');
     });
 
     it('tracks actual cost and progress', async () => {
@@ -258,6 +313,26 @@ describe('ProjectEstima API', () => {
       await as(admin).post('/settings/holidays', { date: '2030-05-02', name: 'Other' }).expect(201);
       await as(admin).patch(`/settings/holidays/${holiday.id}`, { date: '2030-05-02', name: 'May' }).expect(409);
       await as(admin).patch(`/settings/holidays/${holiday.id}`, { date: '2030-05-01', name: 'May Day' }).expect(200);
+    });
+
+    it('manages clients and keeps project names in step', async () => {
+      const client = (await as(admin).post('/clients', { name: 'Globex', email: 'ops@globex.test' }).expect(201)).body.data;
+      await as(admin).post('/clients', { name: 'globex' }).expect(409);
+      expect((await as(admin).get('/clients/options').expect(200)).body.data.map((c: { name: string }) => c.name)).toContain('Globex');
+
+      const project = (
+        await as(admin)
+          .post('/projects', { name: 'Client link', code: 'CLI-1', clientName: 'Globex', types: ['WEB_APPLICATION', 'ERP'], startDate: '2030-01-01', currency: 'USD' })
+          .expect(201)
+      ).body.data;
+      await as(admin).del(`/clients/${client.id}`).expect(409);
+      await as(admin).patch(`/clients/${client.id}`, { name: 'Globex Corp' }).expect(200);
+      expect((await as(admin).get(`/projects/${project.id}`).expect(200)).body.data.clientName).toBe('Globex Corp');
+
+      await as(admin).patch(`/clients/${client.id}`, { isActive: false }).expect(200);
+      expect((await as(admin).get('/clients/options').expect(200)).body.data.map((c: { name: string }) => c.name)).not.toContain('Globex Corp');
+      await as(admin).del(`/projects/${project.id}`).expect(200);
+      await as(admin).del(`/clients/${client.id}`).expect(200);
     });
 
     it('edits a user, including the developer link', async () => {

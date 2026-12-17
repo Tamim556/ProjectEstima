@@ -133,6 +133,12 @@ export function calculateCost(input: EngineInput, chunks: WorkChunk[]): CostResu
   const contingencyCost = round((baseProjectCost * s.contingencyPct) / 100);
   const profitMargin = round(((baseProjectCost + contingencyCost) * s.profitPct) / 100);
 
+  const priced = sum([baseProjectCost, contingencyCost, profitMargin]);
+  const adjust = input.project.priceAdjustment;
+  const priceAdjustment = adjust
+    ? Math.max(-priced, adjust.mode === 'PERCENT' ? round((priced * adjust.value) / 100) : round(adjust.value))
+    : 0;
+
   const apiMonthly = input.apis.map((a) => money(a.monthlyCost));
   const apiAnnual = input.apis.map((a) => money(a.annualCost));
   const apiMonthlyRecurring = round(sum(apiMonthly) + sum(apiAnnual) / 12);
@@ -157,7 +163,9 @@ export function calculateCost(input: EngineInput, chunks: WorkChunk[]): CostResu
     contingencyCost,
     profitPct: s.profitPct,
     profitMargin,
-    quotation: sum([baseProjectCost, contingencyCost, profitMargin]),
+    quotation: sum([priced, priceAdjustment]),
+    // Only present when used, so estimates saved before this existed still reproduce exactly.
+    ...(priceAdjustment ? { priceAdjustment, quotationBeforeAdjustment: priced } : {}),
     monthlyRecurring: round(apiMonthlyRecurring + sum(monthly) + sum(annual) / 12),
     annualRecurring: round(apiAnnualRecurring + sum(monthly) * 12 + sum(annual)),
     apiMonthlyRecurring,

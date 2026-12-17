@@ -50,6 +50,8 @@ enum ProjectType {
 enum ProjectStatus {
   DRAFT
   ESTIMATED
+  SENT
+  REJECTED
   APPROVED
   IN_PROGRESS
   ON_HOLD
@@ -210,6 +212,18 @@ model PasswordResetToken {
   @@index([userId])
 }
 
+model Client {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @unique
+  contactPerson String?
+  email         String?
+  phone         String?
+  notes         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 model Department {
   id         String      @id @default(uuid()) @db.Uuid
   name       String      @unique
@@ -274,7 +288,7 @@ model Project {
   code                 String                  @unique
   clientName           String
   description          String?
-  type                 ProjectType
+  types                ProjectType[]           @default([])
   managerId            String?                 @db.Uuid
   manager              User?                   @relation("manager", fields: [managerId], references: [id])
   startDate            DateTime                @db.Date
@@ -282,6 +296,13 @@ model Project {
   currency             String                  @db.VarChar(3)
   exchangeRate         Decimal                 @default(1) @db.Decimal(18, 6)
   status               ProjectStatus           @default(DRAFT)
+  clientBudget         Decimal?                @db.Decimal(16, 2)
+  /// PERCENT or AMOUNT; a positive value raises the quotation, a negative one lowers it.
+  priceAdjustmentMode  String?
+  priceAdjustmentValue Decimal?                @db.Decimal(16, 2)
+  requestedDeadline    DateTime?               @db.Date
+  quotationNumber      String?                 @unique
+  quotationValidUntil  DateTime?               @db.Date
   contingencyPct       Decimal?                @db.Decimal(6, 2)
   profitPct            Decimal?                @db.Decimal(6, 2)
   estimatedBudget      Decimal?                @db.Decimal(16, 2)
@@ -510,6 +531,8 @@ model ProjectReport {
   project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   estimate    ProjectEstimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
   format      ReportFormat
+  /** ESTIMATION (internal, full cost) or QUOTATION (client-facing price). */
+  kind        String          @default("ESTIMATION")
   generatedBy String
   createdAt   DateTime        @default(now())
 
